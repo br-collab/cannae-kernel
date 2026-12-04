@@ -95,3 +95,14 @@ def test_payload_tamper_is_refused(synthetic_private_key: Ed25519PrivateKey) -> 
             registry=registry_for(synthetic_private_key),
         )
     assert exc_info.value.refusal is AttestationRefusal.INVALID_SIGNATURE
+
+
+def test_repeated_envelope_field_is_malformed() -> None:
+    wire = (
+        b'{"producer":"sample","producer":"sample","key_id":"k",'
+        b'"payload_b64":"YQ==","signature_b64":"YQ=="}'
+    )
+
+    with pytest.raises(AttestationVerificationError) as exc_info:
+        verify_attestation(wire, expected_producer="sample", registry={})
+    assert exc_info.value.refusal is AttestationRefusal.MALFORMED
