@@ -94,6 +94,13 @@ def sign_attestation(
     return envelope.model_dump_json().encode("utf-8")
 
 
+def _unique_fields(pairs: list[tuple[str, object]]) -> dict[str, object]:
+    fields = dict(pairs)
+    if len(fields) != len(pairs):
+        raise ValueError("duplicate attestation field")
+    return fields
+
+
 def verify_attestation(
     wire: bytes,
     *,
@@ -103,10 +110,11 @@ def verify_attestation(
     """Verify a producer-bound Ed25519 envelope and return its payload."""
 
     try:
-        envelope = SignedAttestation.model_validate_json(wire)
+        fields = json.loads(wire.decode("utf-8"), object_pairs_hook=_unique_fields)
+        envelope = SignedAttestation.model_validate(fields)
         payload = base64.b64decode(envelope.payload_b64, validate=True)
         signature = base64.b64decode(envelope.signature_b64, validate=True)
-    except (ValueError, binascii.Error) as exc:
+    except (ValueError, RecursionError, binascii.Error) as exc:
         raise AttestationVerificationError(AttestationRefusal.MALFORMED) from exc
 
     record = registry.get(envelope.key_id)

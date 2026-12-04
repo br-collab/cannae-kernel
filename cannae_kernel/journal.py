@@ -50,7 +50,7 @@ class ChainIssueCode(StrEnum):
     LIFECYCLE_MISMATCH = "LIFECYCLE_MISMATCH"
     """A second ``lifecycle_id`` in a chain not declared multi-lifecycle."""
     HEAD_MISMATCH = "HEAD_MISMATCH"
-    """The chain's head digest, head event or event count differs from ``expected_head``."""
+    """The chain's head identity, digest or event count differs from ``expected_head``."""
 
 
 class JournalCheckpoint(KernelModel):
@@ -91,6 +91,10 @@ def _head_mismatch(envelopes: Sequence[EventEnvelope[Any]], expected: JournalChe
     mismatches = []
     if len(envelopes) != expected.event_count:
         mismatches.append(f"event_count {len(envelopes)} != {expected.event_count}")
+    if head is not None and head.lifecycle_id != expected.lifecycle_id:
+        mismatches.append("head lifecycle differs from the checkpoint")
+    if head is not None and head.producer_domain != expected.domain:
+        mismatches.append("head domain differs from the checkpoint")
     if head is None or head.envelope_digest != expected.head_digest:
         mismatches.append("head digest differs from the checkpoint")
     if head is None or head.event_id != expected.head_event_id:

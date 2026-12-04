@@ -174,3 +174,15 @@ def test_count_fields_are_bounded() -> None:
         replace(verify_chain(envs), event_count=-1)
     with pytest.raises(ValidationError):
         replace(verify_chain([]).issues[0], index=2**53)
+
+
+def test_checkpoint_identifies_the_domain_and_lifecycle_of_the_head() -> None:
+    envs = chain(2)
+    checkpoint = checkpoint_of(envs)
+    for other in (
+        replace(checkpoint, domain=Domain.LC),
+        replace(checkpoint, lifecycle_id=LifecycleId("lif_" + ulid(999))),
+    ):
+        report = verify_chain(envs, expected_head=other)
+        assert not report.ok
+        assert _codes(report.issues) == {ChainIssueCode.HEAD_MISMATCH}
