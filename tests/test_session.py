@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import inspect
 from datetime import UTC, date, datetime
+from zoneinfo import ZoneInfo
 
 import pytest
 from pydantic import ValidationError
@@ -30,8 +31,15 @@ from cannae_kernel.session import (
     SessionContext,
 )
 
-SUNDAY_2200_ET = datetime(2026, 12, 6, 3, 0, tzinfo=UTC)
+SUNDAY_2200_ET = datetime(2026, 12, 7, 3, 0, tzinfo=UTC)
 """10:00pm Eastern on Sunday 6 December 2026 — which is Monday's trading day."""
+
+
+def test_sunday_fixture_is_sunday_at_2200_eastern() -> None:
+    eastern = SUNDAY_2200_ET.astimezone(ZoneInfo("America/New_York"))
+    assert (eastern.date(), eastern.weekday(), eastern.hour, eastern.minute) == (
+        date(2026, 12, 6), 6, 22, 0
+    ), "SUNDAY_2200_ET must be Sunday 6 December at 22:00 America/New_York"
 
 
 def _business_date() -> BusinessDate:
