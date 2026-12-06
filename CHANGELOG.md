@@ -1,5 +1,13 @@
 # Changelog
 
+## 3.1.0 - 6 Dec 2026
+
+Correct the Sunday 22:00 Eastern fixture to 7 December at 03:00 Coordinated Universal Time
+and assert its local date, weekday and time. The assertion fails when the old day is restored.
+Add PRE_MARKET and POST_MARKET from pinned Securities and Exchange Commission Release
+34-105565. Existing serialized vectors are unchanged. Frozen schema fingerprints remain
+protected by an explicit exception for exactly these two enum additions, as NIGHT-1 requires.
+
 ## 3.0.6 - 20 Nov 2026
 
 Allow any `cryptography` 50.x release (`>=50.0.0,<51`) instead of exactly 50.0.0. A library that
