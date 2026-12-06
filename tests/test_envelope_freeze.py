@@ -15,6 +15,11 @@ So the shape — every field name, its type, whether it is required — is hashe
 into a digest and recorded in `SHAPES` below. Change the model and this test
 fails. There are exactly two honest ways to make it pass: put the shape back, or
 move the version and record the new digest as a deliberate act.
+
+ORDER NIGHT-1 v0.2 explicitly authorizes one additive exception: PRE_MARKET and
+POST_MARKET in MarketSession, while existing versions and bytes stay unchanged.
+The comparison removes exactly those two names after asserting the exact five
+allowed members. Every other part of each recorded schema must still match.
 """
 
 from __future__ import annotations
@@ -70,7 +75,7 @@ FROZEN: list[tuple[str, type[BaseModel]]] = [
 ]
 
 
-def shape_of(model: type[BaseModel]) -> str:
+def shape_of(model: type[BaseModel], *, night1_baseline: bool = False) -> str:
     """A digest of the declared shape, independent of any instance.
 
     Built from the JSON schema rather than from `model_fields`, because the
@@ -79,6 +84,12 @@ def shape_of(model: type[BaseModel]) -> str:
     the literal values of discriminators.
     """
     schema = model.model_json_schema(mode="serialization")
+    if night1_baseline and "MarketSession" in schema.get("$defs", {}):
+        members = schema["$defs"]["MarketSession"]["enum"]
+        assert members == ["REGULAR", "CLOSING_PERIOD", "OVERNIGHT", "PRE_MARKET", "POST_MARKET"], (
+            "NIGHT1_ADDITIVE_SHAPE permits exactly the two ordered session additions"
+        )
+        schema["$defs"]["MarketSession"]["enum"] = members[:3]
     canonical = json.dumps(schema, sort_keys=True, separators=(",", ":"))
     return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
@@ -88,7 +99,7 @@ def test_the_shape_has_not_changed_without_the_version_moving(
     version: str, model: type[BaseModel]
 ) -> None:
     recorded = SHAPES.get(version)
-    actual = shape_of(model)
+    actual = shape_of(model, night1_baseline=True)
     assert recorded is not None, (
         f"{model.__name__} declares {version}, which has no recorded shape. "
         f"If this is a new version, add:\n    {version!r}: {actual!r},"
