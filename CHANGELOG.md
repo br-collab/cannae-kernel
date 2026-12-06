@@ -1,5 +1,12 @@
 # Changelog
 
+## 3.1.0 - 6 Dec 2026
+
+Correct the Sunday 22:00 Eastern fixture to 7 December at 03:00 Coordinated Universal Time
+and assert its local date, weekday and time. The assertion fails when the old day is restored.
+Existing contracts and published golden vectors are unchanged. NIGHT-1 session vocabulary
+additions remain blocked pending the binding National Securities Clearing Corporation source.
+
 ## 3.0.6 - 20 Nov 2026
 
 Allow any `cryptography` 50.x release (`>=50.0.0,<51`) instead of exactly 50.0.0. A library that
