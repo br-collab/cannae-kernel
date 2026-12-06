@@ -1,23 +1,16 @@
-"""R3: the session and the business date are stated, and cannot be derived.
+"""Session and business date remain stated, never inferred from a timestamp.
 
-The defect this prevents has not happened here yet — it is dated. From 6 December
-2026 the Securities Information Processors run 23/5, Monday's trading day begins
-on Sunday at 9:00pm Eastern, and Overnight Limit Up-Limit Down bands are 20%
-against 5% in the regular session.
-
-From that date, two things that look like arithmetic stop being arithmetic:
-which session an instant belongs to, and which business date it falls on.
-
-The load-bearing test is `test_no_one_can_derive_a_business_date_from_a_timestamp`.
-The others are about the shape; that one is about the shape staying that way,
-because the easiest way to reintroduce the defect is for somebody to add the
-convenience helper that everyone will then use.
+The vocabulary follows the pinned NSCC definition cited in the session module.
+The datetime prohibition protects the authority boundary; the Sunday fixture
+assertion checks the instant used to illustrate that boundary.
 """
 
 from __future__ import annotations
 
 import inspect
 from datetime import UTC, date, datetime
+from typing import get_type_hints
+from zoneinfo import ZoneInfo
 
 import pytest
 from pydantic import ValidationError
@@ -30,8 +23,18 @@ from cannae_kernel.session import (
     SessionContext,
 )
 
-SUNDAY_2200_ET = datetime(2026, 12, 6, 3, 0, tzinfo=UTC)
-"""10:00pm Eastern on Sunday 6 December 2026 — which is Monday's trading day."""
+SUNDAY_2200_ET = datetime(2026, 12, 7, 3, 0, tzinfo=UTC)
+"""10:00pm Eastern on Sunday 6 December 2026, which is Monday's trading day."""
+
+
+def test_sunday_fixture_is_sunday_at_2200_eastern() -> None:
+    eastern = SUNDAY_2200_ET.astimezone(ZoneInfo("America/New_York"))
+    assert (eastern.date(), eastern.weekday(), eastern.hour, eastern.minute) == (
+        date(2026, 12, 6),
+        6,
+        22,
+        0,
+    ), "SUNDAY_2200_ET must be Sunday 6 December at 22:00 America/New_York"
 
 
 def _business_date() -> BusinessDate:
@@ -61,8 +64,9 @@ def test_no_one_can_derive_a_business_date_from_a_timestamp() -> None:
             signature = inspect.signature(member)
         except ValueError:
             continue  # a builtin or exception type has no introspectable signature
+        annotations = get_type_hints(member)
         for parameter in signature.parameters.values():
-            assert parameter.annotation is not datetime, (
+            assert annotations.get(parameter.name, parameter.annotation) is not datetime, (
                 f"{name} takes a datetime, so a business date can be derived from one"
             )
 
@@ -107,8 +111,22 @@ def test_the_same_instant_is_a_different_business_date_on_a_different_calendar()
 # --- the session -----------------------------------------------------------------
 
 
-def test_the_three_sessions_the_order_evidences_are_present() -> None:
-    assert {s.value for s in MarketSession} == {"REGULAR", "CLOSING_PERIOD", "OVERNIGHT"}
+def test_market_session_vocabulary_is_additive() -> None:
+    """NSCC Rule 1 names pre-market, core, post-market and overnight sessions.
+
+    Pinned SEC 34-105565, page 8, SHA-256:
+    7f2153672fb98afc40287d374d6e72bb4f69026e713a0836d99fceba3b976da0.
+    """
+    assert {s.value for s in MarketSession} == {
+        "REGULAR",
+        "CLOSING_PERIOD",
+        "OVERNIGHT",
+        "PRE_MARKET",
+        "POST_MARKET",
+    }, "SESSION_VOCABULARY must retain existing members and add pre/post market"
+    for member in MarketSession:
+        context = SessionContext(session=member, business_date=_business_date())
+        assert SessionContext.model_validate_json(context.model_dump_json()) == context
 
 
 def test_a_gate_is_told_the_session_rather_than_working_it_out() -> None:
